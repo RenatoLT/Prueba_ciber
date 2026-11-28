@@ -20,7 +20,7 @@ pipeline {
                 sh '''
                     docker run --rm -v $(pwd):/src python:3.11-slim bash -c "
                         pip install -q bandit &&
-                        bandit -r /app.py /init_db.py -f txt || true
+                        bandit -r app.py init_db.py -f txt || true
                     "
                 '''
             }
