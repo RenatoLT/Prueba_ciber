@@ -36,22 +36,17 @@ pipeline {
         }
 
         stage('4. Pruebas Automatizadas DAST (OWASP ZAP)') {
-            steps {
-                echo 'Ejecutando escaneo dinamico autenticado con OWASP ZAP contra http://securedev-app:5000...'
-                sh '''
-                    docker run --rm --network ${NETWORK_NAME} \
-                        ghcr.io/zaproxy/zaproxy:stable \
-                        zap-baseline.py -t http://${APP_NAME}:5000/dashboard -I \
-                        -z "-config replacer.full_list(0).description=auth \
-                            -config replacer.full_list(0).enabled=true \
-                            -config replacer.full_list(0).matchtype=REQ_HEADER \
-                            -config replacer.full_list(0).matchstr=Cookie \
-                            -config replacer.full_list(0).regex=false \
-                            -config replacer.full_list(0).replacement=user_session=admin" > zap_output.txt || true
-                '''
-                sh 'cat zap_output.txt'
-            }
-        }
+         steps {
+             echo 'Ejecutando escaneo dinamico autenticado con OWASP ZAP...'
+             sh '''
+                 docker run --rm --network ${NETWORK_NAME} \
+                     ghcr.io/zaproxy/zaproxy:stable \
+                     zap-baseline.py -t http://${APP_NAME}:5000/dashboard -I \
+                     -z "-config replacer.full_list(0).description=auth -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=Cookie -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=user_session=admin" > zap_output.txt || true
+             '''
+             sh 'cat zap_output.txt'
+         }
+     }
     }
 
     post {

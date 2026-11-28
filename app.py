@@ -50,13 +50,15 @@ def dashboard():
     if not username:
         return redirect('/login')
 
-    # Rectificamos la consulta, parametrizandola
-    usuarios = db_query("SELECT * FROM usuarios WHERE username = ?", (username,))
+    try:
+        usuarios = db_query("SELECT * FROM usuarios WHERE username = ?", (username,))
+    except Exception:
+        return redirect('/login')
+
     if not usuarios:
         return redirect('/login')
     datos = usuarios[0]
 
-    # Vulnerabilidad XSS: render_template_string no escapa variables puestas con f-strings
     html = f"""
     <h1>Panel de {datos['username']}</h1>
     <p><b>Rol:</b> {datos['rol']}</p>
