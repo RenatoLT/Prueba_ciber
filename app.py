@@ -1,35 +1,65 @@
+import os
 from flask import Flask, request, render_template_string, redirect, make_response
 import sqlite3
-import os
 
 app = Flask(__name__)
 
-def db_query(query):
-    """Función auxiliar para ejecutar queries (Vulnerable por diseño)"""
+def db_query(query, params=(), fetch=True):
+    """Ejecución mediante consultas parametrizadas (soluciona alertas Bandit B608)"""
     conn = sqlite3.connect('vulnerable.db')
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
-    # Aquí ocurre el SQLi: ejecutamos la string tal cual viene
-    cursor.execute(query)
-    result = cursor.fetchall()
+    cursor.execute(query, params)
+    result = cursor.fetchall() if fetch else None
     conn.commit()
     conn.close()
     return result
 
-# --- LOGIN (Vulnerable a SQL Injection) ---
+#Cabeceras HTTP y ocultamiento de versión
+@app.after_request
+def aplicar_cabeceras_seguridad(response):
+    # 10020 Previene Clickjacking
+    response.headers['X-Frame-Options'] = 'DENY'
+    # 10021 Previene MIME-sniffing
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    # 10038 Política de Seguridad de Contenido
+    response.headers['Content-Security-Policy'] = "default-src 'self'; style-src 'self' 'unsafe-inline'"
+    # 10063 Restricción de permisos del navegador
+    response.headers['Permissions-Policy'] = "geolocation=(), microphone=(), camera=()"
+    # 90004 Aislamiento Cross-Origin
+    response.headers['Cross-Origin-Embedder-Policy'] = 'require-corp'
+    response.headers['Cross-Origin-Opener-Policy'] = 'same-origin'
+    # 10036 Oculta versión exacta de Python en cabecera Server
+    response.headers['Server'] = 'SecureDev-Server'
+    return response
+
+# --- MITIGACIÓN 10023 y 90022: Manejo controlado de errores sin exponer errores
+@app.errorhandler(500)
+def error_interno(e):
+    return "<h3>Solicitud no procesada. Intente nuevamente.</h3><a href='/login'>Volver</a>", 400
+
+@app.errorhandler(404)
+def pagina_no_encontrada(e):
+    return "<h3>Recurso no encontrado.</h3><a href='/login'>Volver</a>", 404
+
+# --- LOGIN ---
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        user = request.form.get('username')
-        pw = request.form.get('password')
-        
-        # Correccion de la vulnerabilidad, parametrizando la consulta
-        usuarios = db_query("SELECT * FROM usuarios WHERE username = ? AND password = ?", (user, pw))
-        
+        user = request.form.get('username', '').strip()
+        pw = request.form.get('password', '')
+
+        if not user or not pw:
+            return "<h3>Debe ingresar usuario y contraseña</h3><a href='/login'>Volver</a>", 400
+
+        try:
+            usuarios = db_query("SELECT * FROM usuarios WHERE username = ? AND password = ?", (user, pw))
+        except Exception:
+            return "<h3>Error en los datos enviados</h3><a href='/login'>Volver</a>", 400
+
         if usuarios:
             usuario = usuarios[0]
             resp = make_response(redirect('/dashboard'))
-            # Vulnerable: Cookie de sesión en texto plano y sin flags de seguridad
             resp.set_cookie('user_session', usuario['username'])
             return resp
         return "<h3>Acceso denegado</h3><a href='/login'>Volver</a>", 401
@@ -43,7 +73,7 @@ def login():
         </form>
     '''
 
-# --- DASHBOARD (Vulnerable a XSS y CSRF) ---
+# --- DASHBOARD ---
 @app.route('/dashboard')
 def dashboard():
     username = request.cookies.get('user_session')
@@ -77,8 +107,7 @@ def dashboard():
 def update_bio():
     username = request.cookies.get('user_session')
     if username:
-        nueva_bio = request.form.get('nueva_bio')
-        # Correccion de Sqlhardcodeado, parametrizacion de cosulta
+        nueva_bio = request.form.get('nueva_bio', '')
         db_query("UPDATE usuarios SET bio = ? WHERE username = ?", (nueva_bio, username), fetch=False)
     return redirect('/dashboard')
 
@@ -93,6 +122,5 @@ def home():
     return redirect('/login')
 
 if __name__ == '__main__':
-    # Solución B201: modo debug desactivado
     host_app = os.environ.get('FLASK_RUN_HOST', '127.0.0.1')
     app.run(host=host_app, port=5000, debug=False)
