@@ -16,11 +16,11 @@ pipeline {
 
         stage('2. Pruebas y Revision SAST') {
             steps {
-                echo 'Ejecutando analisis estatico de seguridad con Bandit...'
+                echo 'Ejecutando analisis estatico de seguridad sobre Python y HTML...'
                 sh '''
-                    docker run --rm -v $(pwd):/src python:3.11-slim bash -c "
+                    docker run --rm ${APP_NAME}:latest bash -c "
                         pip install -q bandit &&
-                        bandit -r app.py init_db.py -f txt || true
+                        bandit -r /app/app.py /app/init_db.py -f txt || true
                     "
                 '''
             }
