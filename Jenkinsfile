@@ -41,8 +41,7 @@ pipeline {
                 sh '''
                     docker run --rm --network ${NETWORK_NAME} \
                         ghcr.io/zaproxy/zaproxy:stable \
-                        zap-baseline.py -t http://${APP_NAME}:5000 \
-                        -r zap_report.html -I > zap_output.txt || true
+                        zap-baseline.py -t http://${APP_NAME}:5000 -I > zap_output.txt || true
                 '''
                 sh 'cat zap_output.txt'
             }
