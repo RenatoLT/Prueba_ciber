@@ -22,9 +22,8 @@ def login():
         user = request.form.get('username')
         pw = request.form.get('password')
         
-        # El SQLi clásico: saltarse el password con ' OR '1'='1
-        query = f"SELECT * FROM usuarios WHERE username = '{user}' AND password = '{pw}'"
-        usuarios = db_query(query)
+        # Correccion de la vulnerabilidad, parametrizando la consulta
+        usuarios = db_query("SELECT * FROM usuarios WHERE username = ? AND password = ?", (user, pw))
         
         if usuarios:
             usuario = usuarios[0]
@@ -50,8 +49,11 @@ def dashboard():
     if not username:
         return redirect('/login')
 
-    # Buscamos los datos del usuario logueado
-    datos = db_query(f"SELECT * FROM usuarios WHERE username = '{username}'")[0]
+    # Rectificamos la consulta, parametrizandola
+    usuarios = db_query("SELECT * FROM usuarios WHERE username = ?", (username,))
+    if not usuarios:
+        return redirect('/login')
+    datos = usuarios[0]
 
     # Vulnerabilidad XSS: render_template_string no escapa variables puestas con f-strings
     html = f"""
@@ -73,8 +75,8 @@ def update_bio():
     username = request.cookies.get('user_session')
     if username:
         nueva_bio = request.form.get('nueva_bio')
-        # Vulnerable a CSRF: No hay token de validación
-        db_query(f"UPDATE usuarios SET bio = '{nueva_bio}' WHERE username = '{username}'")
+        # Correccion de Sqlhardcodeado, parametrizacion de cosulta
+        db_query("UPDATE usuarios SET bio = ? WHERE username = ?", (nueva_bio, username), fetch=False)
     return redirect('/dashboard')
 
 @app.route('/logout')
@@ -88,5 +90,5 @@ def home():
     return redirect('/login')
 
 if __name__ == '__main__':
-    # Ejecución en modo debug para fines académicos
-    app.run(debug=True, port=5000)
+    # Solución B201: modo debug desactivado
+    app.run(host='0.0.0.0', port=5000, debug=False)

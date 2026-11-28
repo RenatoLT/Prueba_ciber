@@ -20,7 +20,7 @@ pipeline {
                 sh '''
                     docker run --rm ${APP_NAME}:latest bash -c "
                         pip install -q bandit &&
-                        bandit -r /app/app.py /app/init_db.py -f txt || true
+                        bandit -r /app/app.py /app/init_db.py -f txt
                     "
                 '''
             }
