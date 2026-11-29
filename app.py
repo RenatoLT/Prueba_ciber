@@ -1,8 +1,10 @@
 import os
 from flask import Flask, request, render_template_string, redirect, make_response
 import sqlite3
+from prometheus_flask_exporter import PrometheusMetrics
 
 app = Flask(__name__)
+metrics = PrometheusMetrics(app)
 
 def db_query(query, params=(), fetch=True):
     """Ejecución mediante consultas parametrizadas (soluciona alertas Bandit B608)"""
