@@ -2,6 +2,7 @@ import os
 from flask import Flask, request, render_template_string, redirect, make_response
 import sqlite3
 from prometheus_flask_exporter import PrometheusMetrics
+from werkzeug.serving import WSGIRequestHandler
 
 app = Flask(__name__)
 metrics = PrometheusMetrics(app)
@@ -31,9 +32,17 @@ def aplicar_cabeceras_seguridad(response):
     # 90004 Aislamiento Cross-Origin
     response.headers['Cross-Origin-Embedder-Policy'] = 'require-corp'
     response.headers['Cross-Origin-Opener-Policy'] = 'same-origin'
+    response.headers['Cross-Origin-Resource-Policy'] = 'same-origin'
     # 10036 Oculta versión exacta de Python en cabecera Server
     response.headers['Server'] = 'SecureDev-Server'
     return response
+    response.headers['Content-Security-Policy'] = (  # <--- CAMBIO 2: CSP completo
+        "default-src 'self'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "frame-ancestors 'none'; "
+        "form-action 'self'; "
+        "base-uri 'self'"
+    )
 
 # --- MITIGACIÓN 10023 y 90022: Manejo controlado de errores sin exponer errores
 @app.errorhandler(500)
@@ -124,5 +133,8 @@ def home():
     return redirect('/login')
 
 if __name__ == '__main__':
+    WSGIRequestHandler.server_version = "SecureDev-Server"
+    WSGIRequestHandler.sys_version = ""
+    
     host_app = os.environ.get('FLASK_RUN_HOST', '127.0.0.1')
     app.run(host=host_app, port=5000, debug=False)
